@@ -1,0 +1,61 @@
+from scapy.all import sniff, IP 
+import time 
+import csv 
+# Define size thresholds 
+GROUP_1_THRESHOLD = 500    # 10 bytes to 500 bytes 
+GROUP_2_THRESHOLD = 1000   # 501 bytes to 1000 bytes 
+# List of known malicious IPs (can be expanded) 
+MALICIOUS_IPS = ["192.168.1.100", "10.10.10.5"] 
+# Define filenames for each group 
+GROUP_FILES = { 
+"group_1": ("group_1_traffic.csv", "group_1_malicious_traffic.csv"), 
+"group_2": ("group_2_traffic.csv", "group_2_malicious_traffic.csv"), 
+"group_3": ("group_3_traffic.csv", "group_3_malicious_traffic.csv"), 
+} 
+# Function to save data to the correct CSV file 
+def save_to_csv(filename, data): 
+with open(filename, mode='a', newline='') as file: 
+writer = csv.writer(file) 
+writer.writerow(data) 
+# Function to determine the correct group and detect malicious packets 
+def classify_packet(packet): 
+if IP in packet: 
+packet_size = len(packet) 
+src_ip = packet[IP].src 
+dst_ip = packet[IP].dst 
+timestamp = time.strftime('%Y-%m-%d %H:%M:%S') 
+# Determine size group 
+if packet_size >= 10 and packet_size <= GROUP_1_THRESHOLD: 
+group = "group_1" 
+elif packet_size > GROUP_1_THRESHOLD and packet_size <= 
+GROUP_2_THRESHOLD: 
+group = "group_2" 
+else: 
+group = "group_3" 
+normal_file, malicious_file = GROUP_FILES[group] 
+# Check if the packet is malicious 
+is_malicious = False 
+if src_ip in MALICIOUS_IPS or dst_ip in MALICIOUS_IPS: 
+is_malicious = True 
+if packet_size > 2000:  # Example: flag packets over 2000 bytes 
+is_malicious = True 
+# Save packet data 
+if is_malicious: 
+save_to_csv(malicious_file, [timestamp, src_ip, dst_ip, packet_size, "MALICIOUS"]) 
+else: 
+save_to_csv(normal_file, [timestamp, src_ip, dst_ip, packet_size]) 
+print(f"Captured: {packet_size} Bytes - {src_ip} --> {dst_ip} | {'MALICIOUS' if 
+is_malicious else 'Normal'}") 
+# Initialize CSV files with headers 
+def initialize_csv(): 
+for normal_file, malicious_file in GROUP_FILES.values(): 
+with open(normal_file, mode='w', newline='') as file: 
+writer = csv.writer(file) 
+writer.writerow(['Timestamp', 'Source IP', 'Destination IP', 'Packet Size' 
+with open(malicious_file, mode='w', newline='') as file: 
+writer = csv.writer(file) 
+writer.writerow(['Timestamp', 'Source IP', 'Destination IP', 'Packet Size', 'Status']) 
+# Start packet capturing 
+initialize_csv() 
+print("Starting packet capture... Press Ctrl+C to stop.") 
+sniff(prn=classify_packet, store=False)
